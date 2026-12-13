@@ -1,0 +1,7 @@
+# Database Configuration
+database:
+  host: "localhost"
+  port: 3306
+  name: "survival_telemetry"
+  username: "mc_admin"
+  password: "atmd4"

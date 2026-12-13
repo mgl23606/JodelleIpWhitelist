@@ -23,61 +23,58 @@ public class CommandListener implements SimpleCommand {
         CommandSource source = invocation.source();
 
         if (args.length == 0) {
-            source.sendMessage(Component.text("Usage: /jodellewhitelist <reload|addip|removeip|reloadips|showips> [IP]"));
+            source.sendMessage(Component.text("Usage: /jodellewhitelist <reload|addip|removeip|reloadips|showips>", NamedTextColor.YELLOW));
             return;
         }
 
         switch (args[0].toLowerCase()) {
             case "reload":
                 if (!hasPermission(source, "jodellewhitelist.reload")) {
-                    source.sendMessage(Component.text("You do not have permission to use this command."));
+                    source.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
                     return;
                 }
                 reloadWhitelist(source);
                 break;
             case "addip":
                 if (!hasPermission(source, "jodellewhitelist.addip")) {
-                    source.sendMessage(Component.text("You do not have permission to use this command."));
+                    source.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
                     return;
                 }
                 if (args.length < 3) {
-                    source.sendMessage(Component.text("Usage: /jodellewhitelist addip <username> <IP>"));
+                    source.sendMessage(Component.text("Usage: /jodellewhitelist addip <username> <IP>", NamedTextColor.RED));
                     return;
                 }
 
-                String username = args[1];
-                String ip = args[2];
-
-                addIP(source, ip, username);
-
+                addIP(source, args[1], args[2]);
                 break;
             case "removeip":
                 if (!hasPermission(source, "jodellewhitelist.removeip")) {
-                    source.sendMessage(Component.text("You do not have permission to use this command.").color(NamedTextColor.RED));
+                    source.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
                     return;
                 }
-                if (args.length < 2) {
-                    source.sendMessage(Component.text("Usage: /jodellewhitelist removeip <Username> <IP>"));
+                if (args.length < 3) {
+                    source.sendMessage(Component.text("Usage: /jodellewhitelist removeip <username> <IP>", NamedTextColor.RED));
                     return;
                 }
+
                 removeIP(source, args[1], args[2]);
                 break;
             case "reloadips":
                 if (!hasPermission(source, "jodellewhitelist.reloadips")) {
-                    source.sendMessage(Component.text("You do not have permission to use this command.").color(NamedTextColor.RED));
+                    source.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
                     return;
                 }
                 reloadIPs(source);
                 break;
             case "showips":
                 if (!hasPermission(source, "jodellewhitelist.showips")) {
-                    source.sendMessage(Component.text("You do not have permission to use this command.").color(NamedTextColor.RED));
+                    source.sendMessage(Component.text("You do not have permission to use this command.", NamedTextColor.RED));
                     return;
                 }
                 showWhitelistedIPs(source);
                 break;
             default:
-                source.sendMessage(Component.text("Unknown command. Usage: /jodellewhitelist <reload|addip|removeip|reloadips|showips> [IP]"));
+                source.sendMessage(Component.text("Unknown command.", NamedTextColor.RED));
                 break;
         }
     }
@@ -88,23 +85,24 @@ public class CommandListener implements SimpleCommand {
 
     private void reloadWhitelist(CommandSource source) {
         whitelistManager.loadWhitelistedIPs();
-        source.sendMessage(Component.text("Whitelist reloaded!"));
+        source.sendMessage(Component.text("Whitelist reloaded from MariaDB!", NamedTextColor.GREEN));
     }
 
-    private void addIP(CommandSource source, String ip, String username) {
-        if (!isValidIPv4(ip)) {
-            source.sendMessage(Component.text("Invalid IP format. Please provide a valid IPv4 address (e.g., 192.168.1.23)."));
+    private void addIP(CommandSource source, String username, String ip) {
+        if (!isValidUsername(username)) {
+            source.sendMessage(Component.text("Invalid username format.", NamedTextColor.RED));
             return;
         }
 
-        if(!isValidUsername(username)){
+        if (!isValidIPv4(ip)) {
+            source.sendMessage(Component.text("Invalid IP format.", NamedTextColor.RED));
             return;
         }
 
         if (whitelistManager.addIP(username, ip)) {
-            source.sendMessage(Component.text("Added IP to whitelist: " + ip));
+            source.sendMessage(Component.text("Added IP (" + ip + ") for user " + username + " to whitelist.", NamedTextColor.GREEN));
         } else {
-            source.sendMessage(Component.text("IP is already whitelisted: " + ip));
+            source.sendMessage(Component.text("IP (" + ip + ") for user " + username + " is already whitelisted.", NamedTextColor.YELLOW));
         }
     }
 
@@ -119,23 +117,23 @@ public class CommandListener implements SimpleCommand {
 
     private void removeIP(CommandSource source, String username, String ip) {
         if (whitelistManager.removeIP(username, ip)) {
-            source.sendMessage(Component.text("Removed IP from whitelist: " + ip));
+            source.sendMessage(Component.text("Removed IP (" + ip + ") for user " + username + " from whitelist.", NamedTextColor.GREEN));
         } else {
-            source.sendMessage(Component.text("IP was not found in whitelist: " + ip));
+            source.sendMessage(Component.text("IP (" + ip + ") for user " + username + " was not found in whitelist.", NamedTextColor.YELLOW));
         }
     }
 
     private void reloadIPs(CommandSource source) {
         whitelistManager.reloadIPs();
-        source.sendMessage(Component.text("IPs reloaded!"));
+        source.sendMessage(Component.text("IP whitelist cache reloaded!", NamedTextColor.GREEN));
     }
 
     private void showWhitelistedIPs(CommandSource source) {
         List<String> allowedIPs = whitelistManager.getAllowedIPs();
         if (allowedIPs.isEmpty()) {
-            source.sendMessage(Component.text("No IPs are currently whitelisted."));
+            source.sendMessage(Component.text("No IPs are currently whitelisted.", NamedTextColor.YELLOW));
         } else {
-            source.sendMessage(Component.text("Whitelisted IPs: " + String.join(", ", allowedIPs)));
+            source.sendMessage(Component.text("Whitelisted entries:\n" + String.join("\n", allowedIPs), NamedTextColor.AQUA));
         }
     }
 }
