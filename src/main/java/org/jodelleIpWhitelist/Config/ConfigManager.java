@@ -15,11 +15,11 @@ public class ConfigManager {
     private final Logger logger;
     private final Path configFile;
 
-    private String dbHost = "localhost";
+    private String dbHost = "";
     private int dbPort = 3306;
-    private String dbName = "survival_telemetry";
-    private String dbUsername = "mc_admin";
-    private String dbPassword = "atmd4";
+    private String dbName = "";
+    private String dbUsername = "";
+    private String dbPassword = "";
 
     public ConfigManager(Path dataDirectory, Logger logger) {
         this.dataDirectory = dataDirectory;
