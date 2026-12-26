@@ -34,8 +34,8 @@ public class PlayerLoginListener {
     }
 
     /**
-     * Runs before the player authenticates with the server.
-     * Determines whether Velocity forces Online Mode or Offline Mode.
+     * This method runs before the player connects to the server
+     * Here we force the player into either online or offline mode.
      */
     @Subscribe
     public EventTask onPreLogin(PreLoginEvent event) {
@@ -53,16 +53,24 @@ public class PlayerLoginListener {
         });
     }
 
+    /**
+     * This method checks the username of a player against the mojang api
+     * to verify if the account exists.
+     * In case the mojang api is down, it forces the player into online mode.
+     * This way, offline clients won't be able to connect but will also prevent a
+     * possible username spoofing exploit.
+     */
     private boolean isOfficialMojangAccount(String username) {
         String lowerName = username.toLowerCase();
 
-        // Check MariaDB database cache first
+        // First we check the MariaDB cache.
+        //This cache has a TTL of one day, therefore there's no need to connect to the mojang api.
         Boolean cachedStatus = plugin.getDatabaseManager().getCachedAccountStatus(lowerName);
         if (cachedStatus != null) {
             return cachedStatus;
         }
 
-        // Username not in cache or expired
+        //Reaching this state, means that the cached data was expired or didn't exist.
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create("https://api.mojang.com/users/profiles/minecraft/" + lowerName))
@@ -73,36 +81,52 @@ public class PlayerLoginListener {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             boolean isOfficial = (response.statusCode() == 200);
 
-            // Save result to MariaDB if HTTP status is 200 (Found) or 404 (Not Found)
+            // If the result was either 200(found) or 404(Not found), we save it
+            //to the MariaDB.
             if (response.statusCode() == 200 || response.statusCode() == 404) {
                 plugin.getDatabaseManager().saveAccountStatus(lowerName, isOfficial);
+                return isOfficial;
+            }else{
+                //reaching this state, it means that the mojang api returned something other than 200 or 404
+                //we can safely assume that the mojang api is down. Therefore, the safest approach is to
+                //force the player to login into online mode, this was the server will still verify
+                //that the account is original. The only downside is for cracked users, who won't be
+                //able to connect. But tbh everyone should buy minecraft, it's a great game.
+                logger.error("Failed to check Mojang API for username {}: {}, forcing player into online mode.", username, response.statusCode());
+                return true;
             }
 
-            return isOfficial;
+
         } catch (Exception e) {
             logger.error("Failed to check Mojang API for username {}: {}", username, e.getMessage());
-            // Fall back to offline mode on API error without caching transient errors
-            return false;
+            return true;
         }
     }
 
+    //this method runs after the prelogin. When reaching this point,
+    // i already defined that the user is online or offline
     @Subscribe
     public void onPlayerLogin(LoginEvent event) {
         String playerIP = event.getPlayer().getRemoteAddress().getAddress().getHostAddress();
         String playerUsername = event.getPlayer().getUsername();
 
-
+        //first we check if the username exists in the whitelist.
         if (!plugin.getWhiteListManager().containsUser(playerUsername)) {
             deny(event, playerUsername, playerIP, "USER_NOT_FOUND", "Your username is not Whitelisted!");
             return;
         }
 
+        //second we check if the player is in online mode.
+        //if they are in online mode, means they're logged in with a microsoft account, therefore we can safely let them in
         if (event.getPlayer().isOnlineMode()) {
+            //log the connection details to the db
             plugin.getDatabaseManager().logAttempt(playerUsername, playerIP, "ALLOWED", "Successful login (Online Mode)");
             logger.info("Player {} logged in successfully in Online Mode from {}", playerUsername, playerIP);
             return;
         }
 
+        //if we reach this point, it means that the player is in offline mode and their username exists in the whitelist.
+        //all there's left to do is get a list of the ips belonging to the username and verify if the connecting ip is present there.
         Set<String> ipsForUsername = plugin.getWhiteListManager().getIpsForUsername(playerUsername);
 
         if (ipsForUsername.isEmpty()) {
